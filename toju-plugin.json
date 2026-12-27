@@ -3,7 +3,7 @@
   "id": "toju.soundboard",
   "title": "Soundboard",
   "description": "A peer-to-peer soundboard for voice channels: server sounds, personal sounds on every server and entrance sounds, with no slots to buy.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "kind": "client",
   "scope": "server",
   "apiVersion": "1.0.0",

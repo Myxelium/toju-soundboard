@@ -122,6 +122,12 @@ export async function activate(context) {
     api.ui.mountElement('toasts', { target: themedRoot(), element: S.notices }),
     api.messageBus.subscribe({ topic: TOPIC, handler: (envelope) => void onMessage(envelope).catch(logError) }),
     api.ui.registerToolbarAction('open', { icon: '🔊', label: 'Soundboard', run: () => togglePopover(true) }),
+    // On a person's profile card. Apps that do not show profile actions yet simply never call it.
+    api.ui.registerProfileAction('mute', {
+      icon: '🔇',
+      label: 'Mute or unmute soundboard',
+      run: (action) => toggleMutedUser(action?.targetUser)
+    }),
     api.commands.register('soundboard', { name: 'soundboard', description: 'Open the soundboard', scope: 'server', run: () => togglePopover(true) }),
     api.commands.register('sb', {
       name: 'sb',
@@ -1147,6 +1153,32 @@ async function readJson(read, fallback = {}) {
   }
 }
 
+/** Whether this person's sounds are played here. Only for this listener: nobody else is told. */
+function setUserMuted(id, muted) {
+  S.prefs.mutedUsers = muted ? [...new Set([...S.prefs.mutedUsers, id])] : S.prefs.mutedUsers.filter((other) => other !== id);
+  savePrefs();
+}
+
+/** The profile card's action: the card's person, not the one who clicked. */
+function toggleMutedUser(user) {
+  const id = user?.oderId || user?.id;
+
+  if (!S || !id) {
+    return;
+  }
+
+  if (isMe(id)) {
+    return notice('That is you. Mute the whole soundboard from its volume control instead.');
+  }
+
+  const muted = !S.prefs.mutedUsers.includes(id);
+  const name = user.displayName || user.username || 'this person';
+
+  setUserMuted(id, muted);
+  notice(muted ? `You will not hear soundboard sounds from ${name}.` : `You hear soundboard sounds from ${name} again.`);
+  refresh(true);
+}
+
 function savePrefs() {
   audio();
   void S.api.clientData.write('prefs', S.prefs).catch(logError);
@@ -2121,8 +2153,7 @@ function settingsView() {
         const id = user.oderId || user.id;
 
         return check(user.displayName || user.username, S.prefs.mutedUsers.includes(id), (on) => {
-          S.prefs.mutedUsers = on ? [...new Set([...S.prefs.mutedUsers, id])] : S.prefs.mutedUsers.filter((muted) => muted !== id);
-          savePrefs();
+          setUserMuted(id, on);
         });
       }) : el('p', { class: 'tsb-muted' }, 'Nobody else is here.'),
       rulesSection(check))
