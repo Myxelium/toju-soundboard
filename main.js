@@ -1690,15 +1690,63 @@ function openEditor(decoded, name) {
     target: S.serverId && can(myId(), 'add') ? 'server' : 'mine',
     source: null,
     frame: 0,
-    saving: false
+    saving: false,
+    waveform: null
   };
   S.status = '';
   show('editor');
 }
 
+/**
+ * The app's own waveform, the one its audio player shows, with a selection the app lets the user
+ * drag. Older apps do not offer it: the editor then draws its own.
+ */
+async function appWaveform(E, container) {
+  E.waveform?.destroy();
+  E.waveform = null;
+
+  const waveform = await S.api.media.createWaveform({
+    container,
+    duration: E.decoded.duration,
+    height: 94,
+    peaks: [peaksOf(E.decoded)],
+    selection: { start: E.start, end: E.end, minLength: LIMITS.minSeconds, maxLength: longestClip() },
+    onSelectionChange: (selection) => S?.editor === E && setSelection(selection, null, true)
+  });
+
+  if (S?.editor !== E || !container.isConnected) {
+    return waveform.destroy();
+  }
+
+  E.waveform = waveform;
+  syncEditor(true);
+}
+
+/** The loudest sample of each short stretch: enough to draw from, small enough to hand over. */
+function peaksOf(decoded) {
+  const data = decoded.getChannelData(0);
+  const count = Math.min(data.length, clamp(Math.ceil(decoded.duration * 400), 4000, 120_000));
+  const peaks = new Float32Array(count);
+  const size = data.length / count;
+
+  for (let index = 0; index < count; index++) {
+    const end = Math.min(data.length, Math.ceil((index + 1) * size));
+    let peak = 0;
+
+    for (let sample = Math.floor(index * size); sample < end; sample++) {
+      peak = Math.max(peak, Math.abs(data[sample]));
+    }
+
+    peaks[index] = index % 2 ? -peak : peak;
+  }
+
+  return peaks;
+}
+
 function closeEditor() {
   if (S.editor) {
     stopPreview();
+    S.editor.waveform?.destroy();
     S.editor = null;
   }
 }
@@ -1709,7 +1757,15 @@ function longestClip() {
 
 function editorView() {
   const E = S.editor;
-  const wave = el('div', {
+  const hosted = typeof S.api.media.createWaveform === 'function';
+  const wave = hosted ? el('div', {
+    class: 'tsb-wave tsb-wave-app',
+    title: 'Drag the selection or its edges. Scroll to zoom.',
+    onwheel: (event) => {
+      event.preventDefault();
+      zoom(event.deltaY < 0 ? 0.6 : 1.6, (S.editor.start + S.editor.end) / 2);
+    }
+  }) : el('div', {
     class: 'tsb-wave',
     title: 'Drag the edges or the selection. Drag elsewhere to select anew. Scroll to zoom.',
     onpointerdown: startDrag,
@@ -1789,7 +1845,12 @@ function editorView() {
       el('span', { class: 'tsb-status', role: 'status' }, S.status))
   ];
 
-  requestAnimationFrame(() => S?.editor && syncEditor(true));
+  requestAnimationFrame(() => {
+    if (S?.editor === E) {
+      syncEditor(true);
+      hosted && void appWaveform(E, wave).catch(logError);
+    }
+  });
 
   return view;
 }
@@ -1803,7 +1864,7 @@ function timeAt(event) {
 }
 
 /** Changes the selection, keeping it inside the file and within the longest clip allowed. */
-function setSelection(change, moved) {
+function setSelection(change, moved, fromWaveform = false) {
   const E = S.editor;
   const longest = longestClip();
   let start = change.start ?? E.start;
@@ -1823,6 +1884,7 @@ function setSelection(change, moved) {
   E.start = start;
   E.end = end;
   stopPreview();
+  fromWaveform || E.waveform?.setSelection({ start, end });
   syncEditor();
 }
 
@@ -1892,17 +1954,25 @@ function syncEditor(wave = false) {
   const span = E.to - E.from;
   const selection = pop?.querySelector('.tsb-selection');
 
-  if (!selection) {
+  if (!pop?.querySelector('[data-length]')) {
     return;
   }
 
-  selection.style.left = `${((E.start - E.from) / span) * 100}%`;
-  selection.style.width = `${((E.end - E.start) / span) * 100}%`;
+  if (selection) {
+    selection.style.left = `${((E.start - E.from) / span) * 100}%`;
+    selection.style.width = `${((E.end - E.start) / span) * 100}%`;
+  }
+
   pop.querySelector('[data-time="start"]').value = E.start.toFixed(2);
   pop.querySelector('[data-time="end"]').value = E.end.toFixed(2);
   pop.querySelector('[data-length]').textContent = `${(E.end - E.start).toFixed(2)} s of ${longestClip()} s`;
 
-  if (wave) {
+  if (wave && E.waveform) {
+    const whole = span >= E.decoded.duration - 0.001;
+
+    E.waveform.zoom(whole ? 0 : pop.querySelector('.tsb-wave').clientWidth / span);
+    whole || E.waveform.scrollTo(E.from);
+  } else if (wave && selection) {
     pop.querySelector('.tsb-wave-bars path').setAttribute('d', waveformPath(E.decoded, E.from, E.to));
   }
 }
@@ -1944,13 +2014,13 @@ async function startPreview() {
   const step = () => {
     const at = E.start + (performance.now() - startedAt) / 1000;
 
-    head.style.left = `${((at - E.from) / (E.to - E.from)) * 100}%`;
+    E.waveform ? E.waveform.setCursor(at) : head && (head.style.left = `${((at - E.from) / (E.to - E.from)) * 100}%`);
     E.frame = requestAnimationFrame(step);
   };
 
   await playLocal('', { buffer: clip, onEnded: () => S?.editor === E && stopPreview() });
   E.source = S.playing.at(-1);
-  head.classList.add('tsb-on');
+  head?.classList.add('tsb-on');
   S.pop.querySelector('[data-preview]').lastChild.textContent = 'Stop';
   step();
 }
@@ -1973,6 +2043,7 @@ function stopPreview() {
   }
 
   S.pop?.querySelector('.tsb-playhead')?.classList.remove('tsb-on');
+  E.waveform?.setCursor(null);
 
   const button = S.pop?.querySelector('[data-preview]');
 
@@ -2183,6 +2254,7 @@ const STYLES = `
 .tsb-menu button:hover, .tsb-menu button:focus-visible { background: hsl(var(--accent, 240 4% 22%)); outline: none; }
 .tsb-wave { position: relative; height: 96px; border-radius: var(--tsb-radius); border: 1px solid hsl(var(--border, 240 4% 16%));
   background: hsl(var(--background, 240 10% 4%)); overflow: hidden; cursor: crosshair; touch-action: none; user-select: none; flex: none; }
+.tsb-wave-app { cursor: default; overflow: visible; }
 .tsb-wave-bars, .tsb-wave-bars svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tsb-wave-bars path { stroke: hsl(var(--muted-foreground, 240 5% 65%)); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .tsb-selection { position: absolute; top: 0; bottom: 0; background: hsl(var(--primary, 262 83% 58%) / .22); cursor: grab;

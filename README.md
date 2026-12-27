@@ -50,6 +50,8 @@ The owner, admins and moderators are staff: they are not limited, and they can r
 The popover is drawn with the colours, corner radius, shadow and blur of the active Theme Studio theme, and
 changes with it at once. On a Toju that has `api.ui.registerVoiceControl`, the app draws the button itself;
 on an older one the plugin places it next to the hang-up button.
+The waveform in the trim editor is the app's own (`api.media.createWaveform`, the one its audio player
+shows) where the app offers it; otherwise the plugin draws a simpler one.
 
 ## How it works
 
