@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Soundboard">
+  <rect width="96" height="96" rx="20" fill="#7c3aed"/>
+  <g fill="#fff">
+    <rect x="16" y="16" width="18" height="18" rx="5"/>
+    <rect x="39" y="16" width="18" height="18" rx="5" opacity=".65"/>
+    <rect x="62" y="16" width="18" height="18" rx="5"/>
+    <rect x="16" y="39" width="18" height="18" rx="5" opacity=".65"/>
+    <rect x="39" y="39" width="18" height="18" rx="5"/>
+    <rect x="62" y="39" width="18" height="18" rx="5" opacity=".65"/>
+    <path d="M18 76c6-10 10 6 16 0s10 6 16 0 10 6 16 0 8-4 12 0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</svg>

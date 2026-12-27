@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "toju.soundboard",
+  "title": "Soundboard",
+  "description": "A peer-to-peer soundboard for voice channels: server sounds, personal sounds on every server and entrance sounds, with no slots to buy.",
+  "version": "0.1.0",
+  "kind": "client",
+  "scope": "server",
+  "apiVersion": "1.0.0",
+  "compatibility": {
+    "minimumTojuVersion": "1.0.0"
+  },
+  "entrypoint": "./main.js",
+  "authors": [
+    {
+      "name": "Myxelium",
+      "url": "https://github.com/Myxelium"
+    }
+  ],
+  "homepage": "https://github.com/Myxelium/toju-soundboard",
+  "bugs": "https://github.com/Myxelium/toju-soundboard/issues",
+  "readme": "./README.md",
+  "capabilities": [
+    "users.read",
+    "server.read",
+    "media.playAudio",
+    "events.p2p.publish",
+    "events.p2p.subscribe",
+    "storage.local",
+    "storage.serverData.read",
+    "storage.serverData.write",
+    "ui.sidePanel",
+    "ui.pages",
+    "ui.dom",
+    "ui.commands"
+  ]
+}
