@@ -3,7 +3,7 @@
 A soundboard for Toju voice channels that works peer to peer. It does what Discord's soundboard does, without
 the parts Discord charges for.
 
-Status: `0.2.0`, tested in a browser with two people. See [Not done yet](#not-done-yet).
+Status: `0.3.0`, tested in a browser with two people. See [Not done yet](#not-done-yet).
 
 ## What you get
 
@@ -84,7 +84,7 @@ Limits exist to keep a voice channel bearable, and every one is checked by the a
 - One person can play four sounds in a row, then one every 1.5 seconds.
 - At most four sounds at once.
 - A clip larger than 512 KB, or whose audio does not match its name, is dropped.
-- You can mute the soundboard, or one person. A deafened listener hears nothing.
+- You can mute the soundboard, or one person: in the soundboard's settings, or with **Mute or unmute soundboard** on that person's profile card (in Toju versions that show plugin actions there). A deafened listener hears nothing.
 
 ## Trust
 
